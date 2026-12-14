@@ -16,7 +16,7 @@ Delta Chat --socks5--> WsBridge (127.0.0.1) --wss--> Cloudflare Worker --TCP--> 
 | `sni` | optional: hostname to ask the bridge for (`h=`). Empty = the hostname Delta Chat sends in its SOCKS5 request (normally the relay's name) |
 | `token` | optional, only if the Worker has `TOKEN` set (`k=`) |
 | `relay` | optional, only if the Worker has `RELAYS` set (`relay=`) |
-| `port` | local port; the listener is always bound to **127.0.0.1** |
+| `port` | local port. Android and iOS always listen on **127.0.0.1** only. The Linux binary also has `--listen ADDR` |
 | `ports` | allowed destination ports, default `143,443,465,587,993` (443: Delta Chat contacts a relay's HTTPS port when adding it) |
 | `buffer` | buffer size in bytes, default 4096 |
 | `keepalive_idle`, `keepalive_interval` | TCP keepalive towards the bridge, default 45 s / 10 s |
@@ -31,6 +31,15 @@ Without `ALLOWED_HOSTS` anyone who knows the URL can relay mail-port and HTTPS t
 ./wsbridge-linux-x64 --url wss://your-domain.pages.dev/ws --port 1080 -v
 ```
 Needs glibc >= 2.34 (Ubuntu 22.04+, Debian 12+). `--config FILE` reads `key=value` lines.
+
+`--listen ADDR` (Linux binary only) sets the local IP address, default `127.0.0.1`:
+```
+./wsbridge-linux-x64 --url wss://your-domain.pages.dev/ws --listen 192.168.1.10 --port 1080
+```
+`0.0.0.0` listens on all interfaces. The proxy has **no authentication** and relays to any host the
+client asks for, so only expose it to a network you trust (a warning is printed for non-loopback addresses).
+The option is a build feature (`cargo build --release -p wsbridge --features custom-listen`); the Android binary
+is built without it, and the iOS app uses the core library, whose settings cannot change the address.
 Then add `socks5://127.0.0.1:1080` in Delta Chat (Settings -> Advanced -> Proxy).
 
 ## Android

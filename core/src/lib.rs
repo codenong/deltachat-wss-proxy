@@ -11,7 +11,7 @@ mod socks;
 mod ws;
 
 use std::io;
-use std::net::SocketAddr;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -44,7 +44,12 @@ pub struct Config {
     /// Hostname to request from the bridge (`h=`). Empty: the hostname
     /// from the SOCKS5 request is used.
     pub sni: String,
-    /// Local listen port. The listener is always bound to 127.0.0.1.
+    /// Local address to listen on: 127.0.0.1 unless the embedding program sets it.
+    /// It can NOT be set through `key=value` settings (`from_lines`, `set`, the C API),
+    /// so the Android and iOS apps always stay on loopback. Only the Linux CLI
+    /// (built with the `custom-listen` feature) offers `--listen`.
+    pub listen: IpAddr,
+    /// Local listen port.
     pub port: u16,
     /// Destination ports that are accepted.
     pub ports: Vec<u16>,
@@ -65,6 +70,7 @@ impl Default for Config {
             token: String::new(),
             relay: String::new(),
             sni: String::new(),
+            listen: IpAddr::V4(Ipv4Addr::LOCALHOST),
             port: 1080,
             ports: vec![143, 443, 465, 587, 993],
             buffer: 4096,
@@ -451,9 +457,9 @@ async fn handle(mut client: TcpStream, ctx: &Ctx) -> io::Result<()> {
     r
 }
 
-/// Binds the local listener. Always 127.0.0.1, never another interface.
+/// Binds the local listener to `cfg.listen` (127.0.0.1 by default).
 pub async fn bind(cfg: &Config) -> io::Result<TcpListener> {
-    TcpListener::bind(("127.0.0.1", cfg.port)).await
+    TcpListener::bind((cfg.listen, cfg.port)).await
 }
 
 pub async fn serve(listener: TcpListener, cfg: Config, ctl: Arc<Ctl>) -> io::Result<()> {
@@ -520,7 +526,7 @@ impl Bridge {
                     let listener = match bind(&cfg).await {
                         Ok(l) => l,
                         Err(e) => {
-                            let _ = tx.send(Err(format!("cannot listen on 127.0.0.1:{}: {e}", cfg.port)));
+                            let _ = tx.send(Err(format!("cannot listen on {}:{}: {e}", cfg.listen, cfg.port)));
                             return;
                         }
                     };
@@ -607,6 +613,15 @@ mod tests {
         let cfg = Config { url: "wss://a.example/ws?relay=0x1&k=abc".into(), relay: "0x2".into(), token: "zzz".into(), ..Config::default() };
         let ep = cfg.endpoint().unwrap();
         assert_eq!(request_target(&cfg, &ep, 465, "h.example"), "/ws?relay=0x1&k=abc&p=465&h.example".replace("&h.example", "&h=h.example"));
+    }
+
+    #[test]
+    fn listen_address_is_loopback_and_not_a_setting() {
+        assert_eq!(Config::default().listen, IpAddr::V4(Ipv4Addr::LOCALHOST));
+        // Neither the settings text (Android/iOS config, C API) nor `set` can change it.
+        assert!(Config::from_lines("listen=0.0.0.0").is_err());
+        assert!(Config::from_lines("host=0.0.0.0").is_err());
+        assert!(Config::default().set("listen", "0.0.0.0").is_err());
     }
 
     #[test]

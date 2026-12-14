@@ -4,6 +4,10 @@ version = "0.1.0"
 edition = "2021"
 license = "MPL-2.0"
 
+[features]
+# Adds --listen ADDR. Only the Linux download is built with it; the Android binary is not.
+custom-listen = []
+
 [dependencies]
 wsbridge-core = { path = "../core" }
 tokio = { version = "1", default-features = false, features = ["rt", "time", "signal", "macros"] }

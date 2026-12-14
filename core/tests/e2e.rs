@@ -84,9 +84,13 @@ async fn socks_through_tls_bridge() {
                 let first = req.lines().next().unwrap().to_string();
                 assert!(req.contains("Upgrade: websocket"));
                 let _ = req_tx.send(first);
-                s.write_all(b"HTTP/1.1 101 Switching Protocols\r\n\r\n").await.unwrap();
+                s.write_all(b"HTTP/1.1 101 Switching Protocols\r\n\r\n")
+                    .await
+                    .unwrap();
                 // Greeting right behind the response, like an IMAP server would send.
-                s.write_all(&server_frame(2, b"* OK ready\r\n")).await.unwrap();
+                s.write_all(&server_frame(2, b"* OK ready\r\n"))
+                    .await
+                    .unwrap();
                 while let Some((op, p)) = read_client_frame(&mut s).await {
                     match op {
                         2 => s.write_all(&server_frame(2, &p)).await.unwrap(),
@@ -107,7 +111,10 @@ async fn socks_through_tls_bridge() {
         ca_pem,
         ..Config::default()
     };
-    let bridge = tokio::task::spawn_blocking(move || Bridge::start(cfg)).await.unwrap().unwrap();
+    let bridge = tokio::task::spawn_blocking(move || Bridge::start(cfg))
+        .await
+        .unwrap()
+        .unwrap();
     let addr = bridge.local_addr();
     assert!(addr.ip().is_loopback(), "must listen on loopback only");
     assert_eq!(addr.ip().to_string(), "127.0.0.1");
@@ -131,12 +138,21 @@ async fn socks_through_tls_bridge() {
     let (mut c, code) = socks_connect(addr, "nine.testrun.org", 993).await;
     assert_eq!(code, 0);
     let mut buf = [0u8; 64];
-    let n = tokio::time::timeout(Duration::from_secs(5), c.read(&mut buf)).await.unwrap().unwrap();
+    let n = tokio::time::timeout(Duration::from_secs(5), c.read(&mut buf))
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(&buf[..n], b"* OK ready\r\n");
     c.write_all(b"a1 NOOP\r\n").await.unwrap();
-    let n = tokio::time::timeout(Duration::from_secs(5), c.read(&mut buf)).await.unwrap().unwrap();
+    let n = tokio::time::timeout(Duration::from_secs(5), c.read(&mut buf))
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(&buf[..n], b"a1 NOOP\r\n");
-    assert_eq!(req_rx.recv().await.unwrap(), "GET /ws?relay=0x1024&k=tok&p=993&h=nine.testrun.org HTTP/1.1");
+    assert_eq!(
+        req_rx.recv().await.unwrap(),
+        "GET /ws?relay=0x1024&k=tok&p=993&h=nine.testrun.org HTTP/1.1"
+    );
     assert_eq!(bridge.active(), 1);
 
     // 2. Port that is not allowed is refused (reply code 2).
@@ -145,7 +161,10 @@ async fn socks_through_tls_bridge() {
 
     // 3. A network change drops the tunnel so that the application reconnects.
     bridge.network_changed();
-    let n = tokio::time::timeout(Duration::from_secs(5), c.read(&mut buf)).await.unwrap().unwrap();
+    let n = tokio::time::timeout(Duration::from_secs(5), c.read(&mut buf))
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(n, 0, "client sees EOF after a network change");
     for _ in 0..50 {
         if bridge.active() == 0 {
@@ -157,7 +176,9 @@ async fn socks_through_tls_bridge() {
 
     // 4. Reconnect works afterwards, and an explicit SNI overrides the SOCKS host.
     drop(c);
-    tokio::task::spawn_blocking(move || bridge.stop()).await.unwrap();
+    tokio::task::spawn_blocking(move || bridge.stop())
+        .await
+        .unwrap();
 
     let cfg2 = Config {
         url: format!("wss://localhost:{bridge_port}/ws?relay=0x1024&k=tok"),
@@ -167,17 +188,42 @@ async fn socks_through_tls_bridge() {
         ..Config::default()
     };
     // Without the CA the certificate must be rejected.
-    let bridge2 = tokio::task::spawn_blocking(move || Bridge::start(cfg2)).await.unwrap().unwrap();
+    let bridge2 = tokio::task::spawn_blocking(move || Bridge::start(cfg2))
+        .await
+        .unwrap()
+        .unwrap();
     let (_c3, code) = socks_connect(bridge2.local_addr(), "x.example", 993).await;
-    assert_eq!(code, 5, "untrusted bridge certificate must fail the connection");
-    tokio::task::spawn_blocking(move || bridge2.stop()).await.unwrap();
+    assert_eq!(
+        code, 5,
+        "untrusted bridge certificate must fail the connection"
+    );
+    tokio::task::spawn_blocking(move || bridge2.stop())
+        .await
+        .unwrap();
+}
+
+#[test]
+fn listen_address_can_be_chosen_by_the_embedding_program() {
+    let cfg = Config {
+        url: "wss://example.org/ws".into(),
+        listen: "127.0.0.2".parse().unwrap(),
+        port: 0,
+        ..Config::default()
+    };
+    let b = Bridge::start(cfg).unwrap();
+    assert_eq!(b.local_addr().ip().to_string(), "127.0.0.2");
+    b.stop();
 }
 
 #[test]
 fn port_in_use_is_reported() {
     let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let port = l.local_addr().unwrap().port();
-    let cfg = Config { url: "wss://example.org/ws".into(), port, ..Config::default() };
+    let cfg = Config {
+        url: "wss://example.org/ws".into(),
+        port,
+        ..Config::default()
+    };
     let err = Bridge::start(cfg).err().expect("must fail");
     assert!(err.contains("cannot listen"), "{err}");
 }
