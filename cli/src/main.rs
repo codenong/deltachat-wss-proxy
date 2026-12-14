@@ -5,14 +5,14 @@ use wsbridge_core::{bind, serve, Config, Ctl};
 
 const HELP: &str = "wsbridge - local SOCKS5 proxy that tunnels through a wss:// bridge
 
-USAGE: wsbridge --url wss://HOST/ws --token TOKEN [options]
+USAGE: wsbridge --url wss://HOST/ws [options]
 
   --url URL        bridge URL (required)
-  --token TOKEN    shared secret (k=)
-  --relay ID       relay id, e.g. 0x1024 (relay=)
-  --sni HOST       hostname to ask the bridge for (h=); default: the hostname
-                   Delta Chat sends in the SOCKS5 request
   --port N         local port, bound to 127.0.0.1 only (default 1080)
+  --sni HOST       optional: ask the bridge for this hostname instead of the one
+                   Delta Chat sends in its SOCKS5 request
+  --token TOKEN    optional: shared secret, only if the bridge requires one (k=)
+  --relay ID       optional: relay id, only if the bridge uses RELAYS (relay=)
   --ports LIST     allowed destination ports (default 143,465,587,993)
   --buffer N       buffer size in bytes (default 4096)
   --ca-file FILE   extra trusted root certificate (PEM)

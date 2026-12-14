@@ -102,10 +102,29 @@ where
     let head = buf.split_to(end);
     if !head.starts_with(b"HTTP/1.1 101") {
         let line = head[..].split(|&b| b == b'\r').next().unwrap_or(&[]);
-        return Err(err(format!(
-            "bridge refused the upgrade: {}",
-            String::from_utf8_lossy(line)
-        )));
+        // Include the (short) response body: a bridge in debug mode explains the refusal there.
+        let lower = String::from_utf8_lossy(&head).to_lowercase();
+        let want = lower
+            .lines()
+            .find_map(|l| l.strip_prefix("content-length:"))
+            .and_then(|v| v.trim().parse::<usize>().ok())
+            .unwrap_or(0)
+            .min(300);
+        let mut body = buf.to_vec();
+        while body.len() < want {
+            let mut tmp = BytesMut::new();
+            match tokio::time::timeout(std::time::Duration::from_secs(2), s.read_buf(&mut tmp)).await {
+                Ok(Ok(n)) if n > 0 => body.extend_from_slice(&tmp),
+                _ => break,
+            }
+        }
+        body.truncate(want);
+        let body = String::from_utf8_lossy(&body).trim().to_string();
+        let mut msg = format!("bridge refused the upgrade: {}", String::from_utf8_lossy(line));
+        if !body.is_empty() {
+            msg.push_str(&format!(" - {body}"));
+        }
+        return Err(err(msg));
     }
     Ok(buf)
 }

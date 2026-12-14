@@ -45,10 +45,10 @@ class MainActivity : Activity() {
         column.addView(TextView(this).apply { text = "WsBridge"; textSize = 24f })
         field(column, "Bridge URL", "url", "wss://your-domain.pages.dev/ws",
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
-        field(column, "Token", "token", "",
+        field(column, "Token (optional)", "token", "",
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
-        field(column, "Relay id (e.g. 0x1024)", "relay", "", InputType.TYPE_CLASS_TEXT)
-        field(column, "SNI / relay hostname (optional)", "sni", "nine.testrun.org",
+        field(column, "Relay id (optional)", "relay", "", InputType.TYPE_CLASS_TEXT)
+        field(column, "SNI / relay hostname (optional)", "sni", "empty = automatic",
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
         field(column, "Local port (127.0.0.1 only)", "port", "1080", InputType.TYPE_CLASS_NUMBER)
 

@@ -1,43 +1,31 @@
 // Cloudflare Pages (advanced mode) / Workers: WebSocket -> raw TCP bridge.
 //
-// Client connects to
-//   wss://<your-domain>/ws?relay=<id>&k=<TOKEN>&p=<PORT>&h=<HOST>
-//   (also accepted: /ws/<id>?k=...&p=...&h=...)
+// WebSocket -> raw TCP relay. Nothing to configure.
 //
-//   relay  hex id (e.g. 0x1024). Selects an entry of RELAYS. Ids can be handed out
-//          per user and revoked one by one.
-//   p      target port, must be in ALLOWED_PORTS
-//   h      hostname the client wants to reach (what Delta Chat sends in its SOCKS5
-//          request, or the SNI the user configured in the local bridge)
+// Client connects to   wss://<your-domain>/ws?p=<PORT>&h=<HOST>
+//   p  target port, must be in ALLOWED_PORTS (default 993,465,587,143)
+//   h  target hostname, taken from the client's SOCKS5 request (what Delta Chat asks for)
+// The Worker opens a TCP connection to h:p and pipes bytes both ways. TLS stays end-to-end
+// between the client and the mail server; the Worker only sees encrypted bytes.
 //
-// TLS stays end-to-end between the client and the mail server; this Worker only
-// sees encrypted bytes. TARGET_HOST is not needed: the destination is h, checked
-// against the allow list of the id's range.
+// Optional variables (all unset = plain relay for any host on the mail ports):
+//   ALLOWED_HOSTS  comma list of names the relay may reach, e.g. "nine.testrun.org,*.example.org"
+//   ALLOWED_PORTS  default "993,465,587,143"
+//   TOKEN          if set, clients must send k=<TOKEN>
+//   RELAYS         if set, clients must send relay=<id> from these ranges (JSON, below)
+//   TARGET_HOST    legacy: always connect there and ignore h
+//   DEBUG          "1" = return the rejection reason (400) instead of a plain 404
 //
-// Variables (Pages -> Settings -> Variables and Secrets -> Production):
-//   TOKEN          (secret, required)  shared secret
-//   RELAYS         (text, JSON)        id ranges, see below
-//   ALLOWED_PORTS  (optional)          default "993,465,587,143"
-//   DEBUG          (optional)          "1" = return the rejection reason (400)
+// RELAYS (optional; ids are "0x..." strings, the first matching range wins):
+//   { "ranges": [ { "from": "0x1000", "to": "0x1fff", "hosts": ["nine.testrun.org"] },
+//                 { "from": "0x2000", "to": "0x20ff", "hosts": { "chat.example.org": "203.0.113.5" } },
+//                 { "from": "0x3000", "to": "0x30ff", "host": "203.0.113.9" } ],
+//     "revoked": ["0x1337"] }
+//   "hosts" list: names allowed, connect to the name itself; object: name -> address to connect to;
+//   ["*"]: any name; "host": always connect there. Targets must NOT be proxied by Cloudflare.
 //
-// RELAYS example (ids are "0x..." strings; the first matching range wins):
-//   {
-//     "ranges": [
-//       { "from": "0x1000", "to": "0x1fff", "hosts": ["nine.testrun.org"] },
-//       { "from": "0x2000", "to": "0x20ff",
-//         "hosts": { "chat.example.org": "203.0.113.5", "nine.testrun.org": "nine.testrun.org" } },
-//       { "from": "0x3000", "to": "0x30ff", "host": "203.0.113.9" }
-//     ],
-//     "revoked": ["0x1337", "0x2042"]
-//   }
-//   "hosts" as a list: these names are allowed and the Worker connects to the name itself.
-//   "hosts" as an object: allowed name -> address to connect to (an IP, for example).
-//   "hosts": ["*"] allows any name (anyone with the token can then reach any server).
-//   "host": always connect there, h is ignored.
-//   Connect targets must NOT be proxied by Cloudflare (use an IP or a grey-cloud name).
-//
-// Keepalive: the client sends the text message "ping" about every 25 s and the
-// Worker answers "pong". Text messages are never forwarded to the target.
+// Keepalive: the client sends the text message "ping" about every 25 s, the Worker answers
+// "pong". Text messages are never forwarded to the target.
 
 import { connect } from 'cloudflare:sockets';
 
@@ -58,6 +46,13 @@ function normalizeHosts(h) {
     return Object.fromEntries(Object.entries(h).map(([k, v]) => [k.toLowerCase(), String(v)]));
   }
   return null;
+}
+
+// ALLOWED_HOSTS: empty = everything; entries are exact names or "*.suffix".
+function hostAllowed(list, host) {
+  if (!list || !String(list).trim()) return true;
+  return String(list).split(',').map((x) => x.trim().toLowerCase()).filter(Boolean).some((e) =>
+    e === '*' || e === host || (e.startsWith('*.') && host.endsWith(e.slice(1))));
 }
 
 let cache = { raw: undefined, cfg: null };
@@ -96,9 +91,9 @@ export default {
     const url = new URL(request.url);
     if ((request.headers.get('Upgrade') || '').toLowerCase() !== 'websocket')
       return reject('not a websocket upgrade');
-    if (!env.TOKEN) return reject('TOKEN variable is not set');
-    if (!safeEqual(url.searchParams.get('k'), env.TOKEN)) return reject('token mismatch');
+    if (env.TOKEN && !safeEqual(url.searchParams.get('k'), env.TOKEN)) return reject('token mismatch');
 
+    const wanted = String(url.searchParams.get('h') || '').toLowerCase();
     let hostname;
     if (env.RELAYS) {
       const cfg = loadRelays(env);
@@ -114,7 +109,6 @@ export default {
       const r = cfg.ranges.find((x) => id >= x.from && id <= x.to);
       if (!r) return reject('unknown id');
       if (r.hosts) {
-        const wanted = String(url.searchParams.get('h') || '').toLowerCase();
         if (!NAME_RE.test(wanted)) return reject('h is missing or not a hostname');
         if (Object.prototype.hasOwnProperty.call(r.hosts, wanted)) hostname = r.hosts[wanted];
         else if (Object.prototype.hasOwnProperty.call(r.hosts, '*')) hostname = wanted;
@@ -122,10 +116,15 @@ export default {
       } else {
         hostname = r.host;
       }
-    } else {
+    } else if (env.TARGET_HOST) {
       if (url.pathname !== '/ws') return reject('path is not /ws');
-      if (!env.TARGET_HOST) return reject('neither RELAYS nor TARGET_HOST is set');
       hostname = env.TARGET_HOST;
+    } else {
+      // Plain relay: the destination comes from the protocol (h=).
+      if (!/^\/ws(\/.*)?$/.test(url.pathname)) return reject('path is not /ws');
+      if (!NAME_RE.test(wanted)) return reject('h is missing or not a hostname');
+      if (!hostAllowed(env.ALLOWED_HOSTS, wanted)) return reject('host not allowed (ALLOWED_HOSTS)');
+      hostname = wanted;
     }
 
     const allowed = (env.ALLOWED_PORTS || '993,465,587,143')
