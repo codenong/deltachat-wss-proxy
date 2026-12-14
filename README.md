@@ -12,21 +12,23 @@ Delta Chat --socks5--> WsBridge (127.0.0.1) --wss--> Cloudflare Worker --TCP--> 
 ## Settings (same on every platform)
 | setting | meaning |
 |---|---|
-| `url` | bridge, e.g. `wss://your-domain.pages.dev/ws` |
-| `token` | shared secret (`k=`) |
-| `relay` | relay id such as `0x1024` (`relay=`); ids can be handed out per user and revoked |
+| `url` | bridge, e.g. `wss://your-domain.pages.dev/ws` (the only required setting) |
 | `sni` | optional: hostname to ask the bridge for (`h=`). Empty = the hostname Delta Chat sends in its SOCKS5 request (normally the relay's name) |
+| `token` | optional, only if the Worker has `TOKEN` set (`k=`) |
+| `relay` | optional, only if the Worker has `RELAYS` set (`relay=`) |
 | `port` | local port; the listener is always bound to **127.0.0.1** |
-| `ports` | allowed destination ports, default `143,465,587,993` |
+| `ports` | allowed destination ports, default `143,443,465,587,993` (443: Delta Chat contacts a relay's HTTPS port when adding it) |
 | `buffer` | buffer size in bytes, default 4096 |
 | `keepalive_idle`, `keepalive_interval` | TCP keepalive towards the bridge, default 45 s / 10 s |
 
-The Worker never needs `TARGET_HOST`: the destination is `h=`, checked against the allow list
-of the id's range in `RELAYS` (see the header of `worker/_worker.js`).
+The Worker needs no configuration: it relays to the host the client asks for (`h=`, taken from the
+SOCKS5 request) on the mail ports and 443 only (993, 465, 587, 143, 443). Optional restrictions, all unset by default:
+`ALLOWED_HOSTS` (e.g. `nine.testrun.org,*.example.org`), `TOKEN`, `RELAYS` (ids that can be revoked).
+Without `ALLOWED_HOSTS` anyone who knows the URL can relay mail-port and HTTPS traffic through your Worker.
 
 ## Linux x64
 ```
-./wsbridge-linux-x64 --url wss://your-domain.pages.dev/ws --token TOKEN --relay 0x1024 --port 1080 -v
+./wsbridge-linux-x64 --url wss://your-domain.pages.dev/ws --port 1080 -v
 ```
 Needs glibc >= 2.34 (Ubuntu 22.04+, Debian 12+). `--config FILE` reads `key=value` lines.
 Then add `socks5://127.0.0.1:1080` in Delta Chat (Settings -> Advanced -> Proxy).

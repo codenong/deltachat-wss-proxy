@@ -13,7 +13,7 @@ USAGE: wsbridge --url wss://HOST/ws [options]
                    Delta Chat sends in its SOCKS5 request
   --token TOKEN    optional: shared secret, only if the bridge requires one (k=)
   --relay ID       optional: relay id, only if the bridge uses RELAYS (relay=)
-  --ports LIST     allowed destination ports (default 143,465,587,993)
+  --ports LIST     allowed destination ports (default 143,443,465,587,993)
   --buffer N       buffer size in bytes (default 4096)
   --ca-file FILE   extra trusted root certificate (PEM)
   --config FILE    read key=value settings from FILE (flags override)

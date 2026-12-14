@@ -3,14 +3,14 @@
 // WebSocket -> raw TCP relay. Nothing to configure.
 //
 // Client connects to   wss://<your-domain>/ws?p=<PORT>&h=<HOST>
-//   p  target port, must be in ALLOWED_PORTS (default 993,465,587,143)
+//   p  target port, must be in ALLOWED_PORTS (default 993,465,587,143,443)
 //   h  target hostname, taken from the client's SOCKS5 request (what Delta Chat asks for)
 // The Worker opens a TCP connection to h:p and pipes bytes both ways. TLS stays end-to-end
 // between the client and the mail server; the Worker only sees encrypted bytes.
 //
 // Optional variables (all unset = plain relay for any host on the mail ports):
 //   ALLOWED_HOSTS  comma list of names the relay may reach, e.g. "nine.testrun.org,*.example.org"
-//   ALLOWED_PORTS  default "993,465,587,143"
+//   ALLOWED_PORTS  default "993,465,587,143,443" (443: Delta Chat contacts a relay's HTTPS port when adding it)
 //   TOKEN          if set, clients must send k=<TOKEN>
 //   RELAYS         if set, clients must send relay=<id> from these ranges (JSON, below)
 //   TARGET_HOST    legacy: always connect there and ignore h
@@ -127,7 +127,7 @@ export default {
       hostname = wanted;
     }
 
-    const allowed = (env.ALLOWED_PORTS || '993,465,587,143')
+    const allowed = (env.ALLOWED_PORTS || '993,465,587,143,443')
       .split(',').map((s) => Number(s.trim()));
     const port = Number(url.searchParams.get('p'));
     if (!allowed.includes(port)) return reject('port not allowed');

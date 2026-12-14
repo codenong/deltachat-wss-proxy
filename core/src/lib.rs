@@ -66,7 +66,7 @@ impl Default for Config {
             relay: String::new(),
             sni: String::new(),
             port: 1080,
-            ports: vec![143, 465, 587, 993],
+            ports: vec![143, 443, 465, 587, 993],
             buffer: 4096,
             keepalive_idle: 45,
             keepalive_interval: 10,
@@ -607,6 +607,16 @@ mod tests {
         let cfg = Config { url: "wss://a.example/ws?relay=0x1&k=abc".into(), relay: "0x2".into(), token: "zzz".into(), ..Config::default() };
         let ep = cfg.endpoint().unwrap();
         assert_eq!(request_target(&cfg, &ep, 465, "h.example"), "/ws?relay=0x1&k=abc&p=465&h.example".replace("&h.example", "&h=h.example"));
+    }
+
+    #[test]
+    fn default_ports_include_https() {
+        // Delta Chat contacts a relay's HTTPS port (443) when adding it.
+        let p = Config::default().ports;
+        for port in [143, 443, 465, 587, 993] {
+            assert!(p.contains(&port), "{port}");
+        }
+        assert!(!p.contains(&25));
     }
 
     #[test]
