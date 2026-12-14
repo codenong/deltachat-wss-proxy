@@ -1,0 +1,34 @@
+name: WsBridge
+options:
+  bundleIdPrefix: org.wsbridge
+  deploymentTarget:
+    iOS: "15.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  WsBridge:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - Resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.wsbridge.app
+        SWIFT_OBJC_BRIDGING_HEADER: App/WsBridge-Bridging-Header.h
+        HEADER_SEARCH_PATHS: $(PROJECT_DIR)/../core/include
+        LIBRARY_SEARCH_PATHS: $(PROJECT_DIR)/lib
+        OTHER_LDFLAGS: ["-lwsbridge_core"]
+        ENABLE_BITCODE: NO
+        TARGETED_DEVICE_FAMILY: "1,2"
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: WsBridge
+        UILaunchScreen: {}
+        UIBackgroundModes: [audio]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        ITSAppUsesNonExemptEncryption: false

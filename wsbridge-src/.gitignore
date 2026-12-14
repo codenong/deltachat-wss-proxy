@@ -1,0 +1,6 @@
+target/
+ios/lib/
+ios/WsBridge.xcodeproj/
+android/.gradle/
+android/app/build/
+android/app/src/main/jniLibs/

@@ -1,0 +1,72 @@
+name: build
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+jobs:
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --workspace
+      - run: cargo build --release -p wsbridge
+      - run: cp target/release/wsbridge wsbridge-linux-x64 && sha256sum wsbridge-linux-x64 | tee wsbridge-linux-x64.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wsbridge-linux-x64
+          path: |
+            wsbridge-linux-x64
+            wsbridge-linux-x64.sha256
+
+  android:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: "aarch64-linux-android,armv7-linux-androideabi" }
+      - run: cargo install cargo-ndk --locked
+      - name: Build the Rust binary for Android
+        run: |
+          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_ROOT}"
+          cargo ndk -t arm64-v8a -t armeabi-v7a build --release -p wsbridge
+          mkdir -p android/app/src/main/jniLibs/arm64-v8a android/app/src/main/jniLibs/armeabi-v7a
+          cp target/aarch64-linux-android/release/wsbridge   android/app/src/main/jniLibs/arm64-v8a/libwsbridge.so
+          cp target/armv7-linux-androideabi/release/wsbridge android/app/src/main/jniLibs/armeabi-v7a/libwsbridge.so
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.9" }
+      - run: gradle -p android assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wsbridge-android-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+
+  ios:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: "aarch64-apple-ios" }
+      - run: cargo build --release -p wsbridge-core --target aarch64-apple-ios
+      - run: |
+          mkdir -p ios/lib
+          cp target/aarch64-apple-ios/release/libwsbridge_core.a ios/lib/
+      - run: brew install xcodegen
+      - run: cd ios && xcodegen generate
+      - name: Build an unsigned IPA
+        run: |
+          cd ios
+          xcodebuild -project WsBridge.xcodeproj -scheme WsBridge -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/WsBridge.app Payload/
+          zip -qr WsBridge-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wsbridge-ios-unsigned-ipa
+          path: ios/WsBridge-unsigned.ipa
