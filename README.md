@@ -56,5 +56,12 @@ Tap "Allow running in background" to exempt the app from battery optimisation.
 - Background: `AVAudioSession` `.playback` + `.mixWithOthers`, `AVAudioPlayer` volume 0, looping `Resources/silent.caf` (60 s, 8 kHz, mono, 8-bit PCM, 480 kB; regenerate with `scripts/make_silent_caf.py`).
 - The CI job produces an **unsigned** IPA; sign it with your own Apple ID (AltStore, Sideloadly, ...). This background-audio technique is not acceptable for the App Store.
 
+## Docs
+- [Cloudflare setup (English)](docs/cloudflare-setup.md), [Cloudflare 部署教程 (中文)](docs/cloudflare-setup.zh-CN.md):
+  deploying the Worker, variables, testing, troubleshooting, hardening and customizing, protocol.
+
+## License
+MIT, see `LICENSE`.
+
 ## Tests
 `cargo test --workspace` runs unit tests and an end-to-end test (SOCKS5 client -> bridge -> TLS WebSocket mock -> echo).
