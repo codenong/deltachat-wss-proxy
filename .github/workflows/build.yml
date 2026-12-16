@@ -22,6 +22,14 @@ jobs:
           path: |
             wsbridge-linux-x64
             wsbridge-linux-x64.sha256
+      - run: cargo build --release -p wsbridge-server
+      - run: cp target/release/wsbridge-server wsbridge-server-linux-x64 && sha256sum wsbridge-server-linux-x64 | tee wsbridge-server-linux-x64.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wsbridge-server-linux-x64
+          path: |
+            wsbridge-server-linux-x64
+            wsbridge-server-linux-x64.sha256
 
   android:
     runs-on: ubuntu-22.04

@@ -239,7 +239,9 @@ impl Ctl {
         })
     }
     pub fn stop(&self) {
-        let _ = self.shutdown.send(true);
+        // `send_replace` stores the value even when nobody is subscribed yet, so a stop that
+        // arrives right after the start is not lost (`send` would drop it).
+        self.shutdown.send_replace(true);
     }
     /// Drops all tunnels so that applications reconnect on the new network.
     pub fn network_changed(&self) {
@@ -262,6 +264,13 @@ impl Ctl {
             *e = msg;
         }
     }
+}
+
+/// Completes when shutdown was requested, also if that happened before the call.
+async fn stopped(rx: &mut watch::Receiver<bool>) {
+    // The guard returned by `wait_for` is dropped at the end of this statement
+    // (it must not live across an await, it is not `Send`).
+    let _ = rx.wait_for(|v| *v).await;
 }
 
 struct ActiveGuard<'a>(&'a Ctl);
@@ -401,7 +410,7 @@ where
                     ws::write_all_flush(wsock, &out).await?;
                 }
                 _ = net_rx.changed() => break,
-                _ = sd_rx.changed() => break,
+                _ = stopped(&mut sd_rx) => break,
             }
         }
         Ok(())
@@ -488,7 +497,7 @@ pub async fn serve(listener: TcpListener, cfg: Config, ctl: Arc<Ctl>) -> io::Res
                     sleep(Duration::from_millis(200)).await;
                 }
             },
-            _ = sd.changed() => return Ok(()),
+            _ = stopped(&mut sd) => return Ok(()),
         }
     }
 }

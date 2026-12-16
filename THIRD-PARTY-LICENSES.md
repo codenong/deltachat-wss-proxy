@@ -1,12 +1,12 @@
 # Third-party licenses
 
-The programs in this repository (`wsbridge`, `wsbridge-core`) are MIT-licensed, see `LICENSE`.
+The programs in this repository (`wsbridge`, `wsbridge-core`, `wsbridge-server`) are MIT-licensed, see `LICENSE`.
 They link the Rust crates below (the runtime dependency tree of the Linux build; the Android and iOS builds
 use the same crates plus platform-specific ones). Each crate is distributed under the license shown; the full
 license texts and copyright notices are in the crate sources (crates.io) and have to accompany binary
 distributions where the license requires it. Regenerate this list with:
 
-    cargo tree -p wsbridge -e normal --prefix none --format "{p}|{l}" | sort -u
+    cargo tree -p wsbridge -e normal --prefix none --format "{p}|{l}" | sort -u   # and -p wsbridge-server
 
 | Crate | Version | License |
 |---|---|---|
@@ -25,6 +25,7 @@ distributions where the license requires it. Regenerate this list with:
 | rustls-pemfile | 2.2.0 | Apache-2.0 OR ISC OR MIT |
 | rustls-pki-types | 1.16.0 | MIT OR Apache-2.0 |
 | rustls-webpki | 0.103.17 | ISC |
+| sha1_smol | 1.0.1 | BSD-3-Clause |
 | signal-hook-registry | 1.4.9 | MIT OR Apache-2.0 |
 | socket2 | 0.5.10 | MIT OR Apache-2.0 |
 | socket2 | 0.6.7 | MIT OR Apache-2.0 |
@@ -45,7 +46,7 @@ distributions where the license requires it. Regenerate this list with:
 - Apache-2.0 OR MIT: 2
 - Apache-2.0 OR ISC OR MIT: 2
 - ISC: 2
+- BSD-3-Clause: 2
 - Apache-2.0 AND ISC: 1
-- BSD-3-Clause: 1
 - (MIT OR Apache-2.0) AND Unicode-3.0: 1
 - CDLA-Permissive-2.0: 1

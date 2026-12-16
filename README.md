@@ -59,6 +59,8 @@ Tap "Allow running in background" to exempt the app from battery optimisation.
 ## Docs
 - [Cloudflare setup (English)](docs/cloudflare-setup.md), [Cloudflare 部署教程 (中文)](docs/cloudflare-setup.zh-CN.md):
   deploying the Worker, variables, testing, troubleshooting, hardening and customizing, protocol.
+- [Self-hosted bridge with nginx (English)](docs/nginx-setup.md), [用 nginx 自建桥 (中文)](docs/nginx-setup.zh-CN.md):
+  `wsbridge-server` behind nginx instead of Cloudflare, with a tested nginx configuration and a systemd unit.
 
 ## License
 MIT, see `LICENSE`.

@@ -1,0 +1,15 @@
+[package]
+name = "wsbridge-server"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "WebSocket -> TCP bridge for wsbridge clients; run it behind nginx"
+
+[dependencies]
+bytes = "1"
+sha1_smol = "1"
+tokio = { version = "1", default-features = false, features = ["rt", "net", "time", "io-util", "sync", "macros", "signal"] }
+
+[dev-dependencies]
+wsbridge-core = { path = "../core" }
+tokio = { version = "1", default-features = false, features = ["rt", "net", "time", "io-util", "sync", "macros", "signal", "rt-multi-thread"] }

@@ -215,6 +215,20 @@ fn listen_address_can_be_chosen_by_the_embedding_program() {
     b.stop();
 }
 
+/// Regression test: a stop right after the start used to be lost and `stop()` hung forever.
+#[test]
+fn stop_right_after_start_does_not_hang() {
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let cfg = Config { url: "wss://example.org/ws".into(), port: 0, ..Config::default() };
+        for _ in 0..50 {
+            Bridge::start(cfg.clone()).unwrap().stop();
+        }
+        let _ = tx.send(());
+    });
+    rx.recv_timeout(std::time::Duration::from_secs(20)).expect("stop() hung");
+}
+
 #[test]
 fn port_in_use_is_reported() {
     let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();

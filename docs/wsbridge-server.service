@@ -1,0 +1,34 @@
+# /etc/systemd/system/wsbridge-server.service
+# Not tested in the build sandbox (no systemd there); these are standard hardening options.
+[Unit]
+Description=wsbridge-server (WebSocket to TCP bridge, behind nginx)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# Choose the hosts it may reach. Examples:
+#   --allow-hosts nine.testrun.org,*.example.org
+#   --map chat.example.org=127.0.0.1        (your own relay on this machine)
+ExecStart=/usr/local/bin/wsbridge-server --allow-hosts nine.testrun.org --listen 127.0.0.1:8080
+Restart=on-failure
+RestartSec=2
+
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+CapabilityBoundingSet=
+LimitNOFILE=4096
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target
